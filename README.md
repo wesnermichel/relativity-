@@ -1,5 +1,7 @@
 # The Relativity Atlas 🌌
 
+**by Wesner & OX**
+
 A 3D universe viewer where **"now" is relative to the observer**. Every object is
 rendered as it *actually appears* from the chosen vantage point — with real
 light-delay physics. Carl Sagan meets Einstein as an interactive app.
@@ -58,3 +60,7 @@ Design + implementation history: [`docs/plans/`](docs/plans/).
 
 `server/` is a minimal Express scaffold (`/api/health`) reserved for future
 catalog APIs; Phase 1 runs fully stateless.
+
+---
+
+*Built by Wesner & OX.*
