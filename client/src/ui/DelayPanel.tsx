@@ -39,10 +39,18 @@ const panel: CSSProperties = {
   zIndex: 20,
 };
 
-export function DelayPanel({ observer }: { observer: CelestialBody }) {
+export function DelayPanel({
+  observer,
+  visible = true,
+}: {
+  observer: CelestialBody;
+  /** Dome mode hides this solar-system panel AND its polling timer. */
+  visible?: boolean;
+}) {
   const [rows, setRows] = useState<Row[]>([]);
 
   useEffect(() => {
+    if (!visible) return; // hidden ⇒ no clock reads, no 4 Hz re-renders
     const sample = () => {
       const { t } = simClock.get(); // polled snapshot — NOT a subscription
       const observerPos = observer.positionAt(t);
@@ -61,7 +69,9 @@ export function DelayPanel({ observer }: { observer: CelestialBody }) {
     sample();
     const id = setInterval(sample, POLL_MS);
     return () => clearInterval(id);
-  }, [observer]);
+  }, [observer, visible]);
+
+  if (!visible) return null;
 
   return (
     <aside style={panel}>
