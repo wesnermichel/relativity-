@@ -1,4 +1,5 @@
 import { Canvas } from "@react-three/fiber";
+import { CameraRig } from "./scene/CameraRig";
 import { SolarSystem } from "./scene/SolarSystem";
 import { ClockDriver } from "./scene/ClockDriver";
 import { ControlPanel } from "./ui/ControlPanel";
@@ -19,6 +20,8 @@ export default function App() {
         <pointLight position={[0, 0, 0]} intensity={4000} decay={2} />
         {/* ONE rAF driver for the whole app — the scene and UI both read its clock. */}
         <ClockDriver />
+        {/* Anchors the gaze on Earth once, then hands the camera to the user. */}
+        <CameraRig />
         <SolarSystem observer={OBSERVER_BODY} />
       </Canvas>
       <InfoCard />
