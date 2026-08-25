@@ -49,4 +49,9 @@ export interface CelestialBody {
    * For the Sun this is always the origin.
    */
   positionAt(t: SimSeconds): AuVec3;
+  /**
+   * JPL Keplerian elements driving positionAt. Bodies pinned to the frame
+   * origin (the Sun) have none — and therefore get no orbit path drawn.
+   */
+  elements?: OrbitalElementsWithRates;
 }

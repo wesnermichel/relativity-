@@ -30,6 +30,11 @@ export function simSecondsToJulianCenturies(t: SimSeconds): number {
   return t / (SECONDS_PER_DAY * DAYS_PER_JULIAN_CENTURY);
 }
 
+/** Time for one full revolution of these elements, in seconds. */
+export function orbitalPeriodSeconds(el: OrbitalElementsWithRates): number {
+  return Math.abs(360 / el.LDotDegPerCy) * DAYS_PER_JULIAN_CENTURY * SECONDS_PER_DAY;
+}
+
 /**
  * Solve M = E − e·sin(E) for the eccentric anomaly E (radians).
  *

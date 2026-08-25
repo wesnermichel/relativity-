@@ -88,6 +88,7 @@ function planet(name: string, color: string, displayRadiusAu: number, elements: 
     name,
     color,
     displayRadiusAu,
+    elements,
     positionAt: (t: SimSeconds): AuVec3 => positionFromElements(elements, t),
   };
 }
