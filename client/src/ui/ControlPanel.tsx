@@ -1,12 +1,18 @@
 /**
  * Time-travel console: play/pause, simulation rate, "now" reset, and a
- * date scrubber. Subscribes via useSyncExternalStore so the displayed date
- * tracks playback live; when paused the clock's state object stops changing
- * identity, so React re-renders nothing.
+ * date scrubber.
+ *
+ * Deliberately POLLS the clock every 150 ms instead of subscribing:
+ * simClock.tick emits every frame while playing, and a subscription would
+ * re-render this whole panel 60×/s just to move one datetime string. The
+ * poll stores a snapshot only when a field materially changed, so a paused
+ * clock costs zero renders. Discrete actions (Play/Pause, speed select,
+ * Now, date input) call the store setters directly AND refresh the local
+ * snapshot immediately, so feedback is instant rather than ≤150 ms late.
  */
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { dateToSimSeconds, simSecondsToDate } from "../physics/constants";
-import { simClock } from "../state/simClock";
+import { simClock, type ClockState } from "../state/simClock";
 
 const SPEED_PRESETS: ReadonlyArray<readonly [number, string]> = [
   [1, "real"],
@@ -51,24 +57,46 @@ const control: CSSProperties = {
   cursor: "pointer",
 };
 
+const POLL_MS = 150;
+
 export function ControlPanel() {
-  const { t, playing, speed } = useSyncExternalStore(simClock.subscribe, simClock.get);
+  const [clock, setClock] = useState<ClockState>(() => simClock.get());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = simClock.get(); // polled snapshot — NOT a subscription
+      // Compare fields before setState: while paused nothing changes, so we
+      // hand React the SAME object and it skips the re-render entirely.
+      setClock((prev) =>
+        prev.t === next.t && prev.playing === next.playing && prev.speed === next.speed
+          ? prev
+          : next,
+      );
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  /** Run a store mutation, then mirror the fresh state for instant feedback. */
+  const apply = (mutate: () => void) => {
+    mutate();
+    setClock(simClock.get());
+  };
 
   // datetime-local emits half-typed values mid-edit; ignore anything Date can't parse.
   const onDateChange = (value: string) => {
     const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) simClock.setTime(dateToSimSeconds(parsed));
+    if (!Number.isNaN(parsed.getTime())) apply(() => simClock.setTime(dateToSimSeconds(parsed)));
   };
 
   return (
     <div style={card}>
-      <button style={control} onClick={() => simClock.setPlaying(!playing)}>
-        {playing ? "Pause" : "Play"}
+      <button style={control} onClick={() => apply(() => simClock.setPlaying(!clock.playing))}>
+        {clock.playing ? "Pause" : "Play"}
       </button>
       <select
         style={control}
-        value={String(speed)}
-        onChange={(e) => simClock.setSpeed(Number(e.target.value))}
+        value={String(clock.speed)}
+        onChange={(e) => apply(() => simClock.setSpeed(Number(e.target.value)))}
         aria-label="Simulation speed"
       >
         {SPEED_PRESETS.map(([value, label]) => (
@@ -79,14 +107,14 @@ export function ControlPanel() {
       </select>
       <button
         style={control}
-        onClick={() => simClock.setTime(dateToSimSeconds(new Date()))}
+        onClick={() => apply(() => simClock.setTime(dateToSimSeconds(new Date())))}
       >
         Now
       </button>
       <input
         type="datetime-local"
         style={{ ...control, colorScheme: "dark" }}
-        value={toInputValue(t)}
+        value={toInputValue(clock.t)}
         onChange={(e) => onDateChange(e.target.value)}
         aria-label="Simulation date and time"
       />

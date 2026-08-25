@@ -20,6 +20,9 @@ import { simClock } from "../state/simClock";
 /** The camera sits above and behind the anchor point: target + this offset. */
 const CAMERA_OFFSET = { x: 0, y: 6, z: 14 };
 
+/** Give <OrbitControls> up to ~1 s to register before abandoning the anchor. */
+const ANCHOR_RETRY_BUDGET_MS = 1000;
+
 /** Only the OrbitControls surface we touch — avoids a three-stdlib type dep. */
 interface ControlsLike {
   target: THREE.Vector3;
@@ -30,8 +33,10 @@ export function CameraRig() {
   const getRootState = useThree((s) => s.get);
 
   // Empty deps BY DESIGN: anchor once, on mount. On first commit our child
-  // <OrbitControls makeDefault> may not have registered itself yet, so we
-  // read state fresh inside the attempt and retry ONE frame later via rAF.
+  // <OrbitControls makeDefault> may not have registered itself yet — and we
+  // can't know WHICH frame it lands on — so anchor() is idempotent and we
+  // retry once per frame until it succeeds, giving up after ~1 s so a wedged
+  // scene can never pin a rAF loop forever.
   useEffect(() => {
     const anchor = (): boolean => {
       const { controls, camera } = getRootState();
@@ -48,10 +53,15 @@ export function CameraRig() {
       return true;
     };
 
-    if (!anchor()) {
-      const id = requestAnimationFrame(anchor);
-      return () => cancelAnimationFrame(id);
-    }
+    if (anchor()) return;
+
+    // Retry each frame until success, unmount, or the ~1 s budget runs out.
+    const deadline = performance.now() + ANCHOR_RETRY_BUDGET_MS;
+    let rafId = requestAnimationFrame(function retry(): void {
+      if (anchor() || performance.now() > deadline) return;
+      rafId = requestAnimationFrame(retry);
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [getRootState]);
 
   return <OrbitControls makeDefault enableDamping />;

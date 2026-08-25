@@ -4,7 +4,7 @@
  * the physics and the light-delay solver. Faint by design: scaffolding for
  * the eye, not scenery.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { SECONDS_PER_DAY } from "../physics/constants";
 import { orbitalPeriodSeconds, positionFromElements } from "../physics/kepler";
@@ -16,12 +16,23 @@ const SAMPLE_COUNT = 512;
 export function OrbitPath({ body }: { body: CelestialBody }) {
   const elements = body.elements;
 
+  // Day-granularity snapshot of the clock. Elements drift linearly over time
+  // (perihelion precession, secular rates), so the drawn ellipse slowly walks
+  // away from the propagator's actual osculating ellipse. The drift is
+  // imperceptible hour-to-hour, but across century-scale scrubs it compounds —
+  // so we subscribe at DAY resolution: `day` changes once per simulated day,
+  // which retraces the ring at most once per sim-day instead of never
+  // (identity-stable deps alone would freeze the epoch forever).
+  const day = useSyncExternalStore(
+    simClock.subscribe,
+    () => Math.floor(simClock.get().t / SECONDS_PER_DAY),
+  );
+
   const geometry = useMemo(() => {
     if (!elements) return null; // the Sun is pinned to the origin — no orbit to trace
 
-    // Quantize the sampling epoch to whole days: JPL elements drift over
-    // centuries, so retracing more often than daily buys nothing but churn.
-    const epoch = Math.floor(simClock.get().t / SECONDS_PER_DAY) * SECONDS_PER_DAY;
+    // Sample centered on the start of the current simulated day.
+    const epoch = day * SECONDS_PER_DAY;
     // Sweep one full period CENTERED on the epoch, so the ring hugs "now".
     const period = orbitalPeriodSeconds(elements);
     const start = epoch - period / 2;
@@ -32,7 +43,7 @@ export function OrbitPath({ body }: { body: CelestialBody }) {
       points.push(new THREE.Vector3(p.x, p.y, p.z));
     }
     return new THREE.BufferGeometry().setFromPoints(points);
-  }, [elements]);
+  }, [elements, day]);
 
   // Rebuilt rarely (elements identity is stable); still release the old GPU buffer.
   useEffect(() => {

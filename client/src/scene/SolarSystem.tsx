@@ -7,6 +7,14 @@
  * Observed states live in a ref, not React state: they change at 60 Hz, and
  * re-reconciling the scene graph per frame would melt the frame budget.
  * Markers pull from the map imperatively inside their own useFrame.
+ *
+ * ONE-FRAME STALENESS INVARIANT: R3F runs subscribers in mount order —
+ * children first — so markers' useFrame reads this Map BEFORE the parent's
+ * useFrame below rewrites it each frame. Placements therefore lag exactly one
+ * frame (~16 ms real ≈ minutes of sim time at 1 day/s; sub-pixel at AU scale).
+ * Frame zero is covered by the useLayoutEffect pre-fill. If exactness ever
+ * matters, sort the parent FIRST via useFrame(cb, -1): negative priority runs
+ * earlier, while any positive priority switches R3F to manual rendering.
  */
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
