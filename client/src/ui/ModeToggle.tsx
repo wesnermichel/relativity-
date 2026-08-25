@@ -32,7 +32,7 @@ const pill: CSSProperties = {
   borderRadius: "10px",
   fontFamily: "ui-monospace, Menlo, monospace",
   fontSize: "12px",
-  zIndex: 20,
+  zIndex: 40, // above CatalogGate backdrop (30) so dome loading/error never traps the toggle
 };
 
 const segment: CSSProperties = {

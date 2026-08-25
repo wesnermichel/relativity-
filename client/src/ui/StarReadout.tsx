@@ -30,7 +30,7 @@ export function StarReadout({ star }: Props) {
     <aside style={card}>
       <div style={{ fontWeight: 700 }}>
         {star.label} · mag {star.mag.toFixed(1)} · {star.distLy.toFixed(2)} ly · light left{" "}
-        {star.emissionYear}
+        {Number.isFinite(star.emissionYear) ? star.emissionYear : "—"}
       </div>
       <div style={{ fontStyle: "italic", opacity: 0.65, marginTop: "4px" }}>
         every point of light is a different century
