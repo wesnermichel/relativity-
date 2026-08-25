@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { dateToSimSeconds } from "../src/physics/constants";
 import {
   applyProperMotion,
   bvToRgb,
   emissionSimSeconds,
+  emissionYear,
   equatorialToEclipticUnit,
   LY_PER_PC,
+  MAX_REPRESENTABLE_DIST_PC,
+  SECONDS_PER_JULIAN_YEAR,
   starLightTimeSeconds,
 } from "../src/physics/stars";
 
 const EPSILON_OBLIQUITY_DEG = 23.43928;
+
+// Distance whose light-time hits the deliberate-NaN guard (8.0e15 ms of travel).
+const GUARD_DIST_PC =
+  8.0e15 / 1000 / (LY_PER_PC * SECONDS_PER_JULIAN_YEAR);
 
 describe("equatorialToEclipticUnit", () => {
   it("leaves the vernal equinox fixed", () => {
@@ -67,6 +75,55 @@ describe("applyProperMotion", () => {
   it("moves about one arcminute per century for a typical 500 mas/yr star", () => {
     const [, decLater] = applyProperMotion(10, 20, 0, 600, 100);
     expect(((decLater - 20) * 3600)).toBeCloseTo(60, 4); // 600 mas × 100 yr = 60,000 mas = 60″
+  });
+
+  it("crossing the RA 360°/0° seam forward or backward yields identical unit vectors", () => {
+    // dec = 0 keeps cos(dec) = 1, so pmRa 1800 mas/yr over exactly 1 yr is
+    // exactly 0.0005° of RA: the two calls converge on RA ≈ 0 from opposite
+    // sides of the seam. Equality must hold in unit-vector space, not angle
+    // space — that is the contract dome rendering relies on.
+    const DEC = 0;
+    const [raFwd] = applyProperMotion(359.9995, DEC, 1800, 0, 1); // wraps past 360
+    const [raBwd] = applyProperMotion(0.0005, DEC, -1800, 0, 1);  // retreats toward 360
+    expect(raFwd).toBeGreaterThanOrEqual(0);
+    expect(raFwd).toBeLessThan(360);
+    expect(raBwd).toBeGreaterThanOrEqual(0);
+    expect(raBwd).toBeLessThan(360);
+    const vFwd = equatorialToEclipticUnit(raFwd, DEC);
+    const vBwd = equatorialToEclipticUnit(raBwd, DEC);
+    expect(vFwd.x).toBeCloseTo(vBwd.x, 9);
+    expect(vFwd.y).toBeCloseTo(vBwd.y, 9);
+    expect(vFwd.z).toBeCloseTo(vBwd.z, 9);
+  });
+});
+
+describe("emissionYear", () => {
+  const NOW_2026 = dateToSimSeconds(new Date(Date.UTC(2026, 0, 1)));
+
+  it("gives a finite, sane year for a Sirius-like distance", () => {
+    // Seen from 2026-01-01, Sirius (2.6377 pc ≈ 8.6 ly) shows a ~2017 image.
+    const year = emissionYear(NOW_2026, 2.6377);
+    expect(Number.isFinite(year)).toBe(true);
+    expect(year).toBeGreaterThanOrEqual(2015);
+    expect(year).toBeLessThanOrEqual(2020);
+  });
+
+  it("stays finite just inside the representable-distance limit", () => {
+    const justInside = GUARD_DIST_PC * 0.999;
+    expect(Number.isFinite(emissionSimSeconds(NOW_2026, justInside))).toBe(true);
+    expect(Number.isFinite(emissionYear(NOW_2026, justInside))).toBe(true);
+  });
+
+  it("deliberately returns NaN beyond the guard instead of a bogus year", () => {
+    // Old behavior: a finite-but-garbage year from an out-of-range Date.
+    const justOutside = GUARD_DIST_PC * 1.05;
+    expect(emissionSimSeconds(NOW_2026, justOutside)).toBeNaN();
+    expect(emissionYear(NOW_2026, justOutside)).toBeNaN();
+  });
+
+  it("MAX_REPRESENTABLE_DIST_PC tracks the JS Date ceiling", () => {
+    // ±8.64e15 ms ÷ ms-per-s ÷ s/yr ÷ ly/pc ≈ 83,943 pc.
+    expect(MAX_REPRESENTABLE_DIST_PC).toBeCloseTo(83_943, -1);
   });
 });
 
