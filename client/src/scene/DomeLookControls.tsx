@@ -93,6 +93,11 @@ export function DomeLookControls() {
       el.removeEventListener("pointercancel", onUp);
       el.removeEventListener("wheel", onWheel);
       el.style.touchAction = prevTouchAction;
+      // The Canvas (and its camera) survives mode flips — restore the Y-up
+      // convention CameraRig/solar mode expects, or the next solar frame
+      // renders rolled 90° around the view axis.
+      camera.up.set(0, 1, 0);
+      camera.lookAt(0, 0, -1);
     };
   }, [camera, gl]);
 
