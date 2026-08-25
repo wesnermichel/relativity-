@@ -101,7 +101,13 @@ export async function loadStarCatalog(
     throw new Error(`catalog stars.bin fetch failed (${binRes.status})`);
   }
   const contentLength = binRes.headers.get("content-length");
-  const totalBytes = contentLength !== null ? Number(contentLength) : null;
+  // NOTE: Float32Array reads are NATIVE-endian; the pipeline writes little-endian
+  // (struct "<7f"). Every realistic browser is LE — if that ever changes, switch
+  // to DataView with explicit little-endian reads.
+  const totalBytes =
+    contentLength !== null && Number.isFinite(Number(contentLength))
+      ? Number(contentLength)
+      : null;
   const reader = binRes.body?.getReader();
   if (!reader) {
     throw new Error("catalog stars.bin fetch returned no readable body");
