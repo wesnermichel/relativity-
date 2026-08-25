@@ -9,11 +9,15 @@ Float32Array view. The browser fetches it straight into geometry.
 Row order IS the index space: named.json keys and picking hit-indices both
 refer to positions in this file. Never reorder without regenerating everything.
 """
+from __future__ import annotations
+
 import argparse
 import csv
 import hashlib
 import json
 import math
+import os
+import shutil
 import struct
 import sys
 import urllib.request
@@ -82,8 +86,17 @@ def pack_row(row: Row) -> bytes:
 
 
 def download_csv(url: str, dest: Path) -> None:
+    # Write to <dest>.part then os.replace(): an interrupted download can
+    # never leave a truncated file at the final path wedging the pipeline.
     print(f"downloading {url}")
-    urllib.request.urlretrieve(url, dest)
+    part = dest.with_name(dest.name + ".part")
+    try:
+        with urllib.request.urlopen(url, timeout=60) as resp, part.open("wb") as fh:
+            shutil.copyfileobj(resp, fh)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    os.replace(part, dest)
 
 
 def sha256_of(path: Path) -> str:
@@ -94,8 +107,8 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def build(csv_path: Path, out_dir: Path, source_url: str) -> dict:
-    out_dir.mkdir(parents=True, exist_ok=True)
+def parse_catalog(csv_path: Path) -> tuple[list[Row], dict[str, str], int]:
+    """Whole CSV -> (rows, named, skipped), entirely in memory."""
     rows: list[Row] = []
     named: dict[str, str] = {}
     skipped = 0
@@ -109,13 +122,19 @@ def build(csv_path: Path, out_dir: Path, source_url: str) -> dict:
             if row.proper:
                 named[str(idx)] = row.proper
             rows.append(row)
+    return rows, named, skipped
 
+
+def write_artifacts(csv_path: Path, out_dir: Path, source_url: str,
+                    rows: list[Row], named: dict[str, str], skipped: int) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
     bin_path = out_dir / "stars.bin"
     with bin_path.open("wb") as fh:
         for row in rows:
             fh.write(pack_row(row))
 
     manifest = {
+        "version": 1,
         "starCount": len(rows),
         "skippedRows": skipped,
         "namedCount": len(named),
@@ -130,18 +149,37 @@ def build(csv_path: Path, out_dir: Path, source_url: str) -> dict:
     return manifest
 
 
+def build(csv_path: Path, out_dir: Path, source_url: str) -> dict:
+    """Parse + write in one shot. No size gate; callers enforce their own."""
+    rows, named, skipped = parse_catalog(csv_path)
+    return write_artifacts(csv_path, out_dir, source_url, rows, named, skipped)
+
+
+MIN_USABLE_STARS = 100_000
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--url", default=HYG_URL)
     ap.add_argument("--csv", type=Path, default=Path(__file__).parent / "hyg_v3.csv")
     ap.add_argument("--out", type=Path, default=Path(__file__).parents[1] / "client" / "public" / "catalog")
+    ap.add_argument("--redownload", action="store_true",
+                    help="delete the cached CSV and fetch a fresh copy")
     ns = ap.parse_args()
+    if ns.redownload and ns.csv.exists():
+        print(f"deleting cached {ns.csv}")
+        ns.csv.unlink()
     if not ns.csv.exists():
         download_csv(ns.url, ns.csv)
-    m = build(ns.csv, ns.out, ns.url)
-    if m["starCount"] < 100_000:
-        print(f"ERROR: expected >100k usable stars, got {m['starCount']}", file=sys.stderr)
+
+    # Validate BEFORE opening any output file: on gate failure nothing is
+    # written and no plausible-garbage catalog can be served.
+    rows, named, skipped = parse_catalog(ns.csv)
+    if len(rows) < MIN_USABLE_STARS:
+        print(f"ERROR: expected at least 100k usable stars, got {len(rows)}",
+              file=sys.stderr)
         return 1
+    write_artifacts(ns.csv, ns.out, ns.url, rows, named, skipped)
     return 0
 
 

@@ -1,9 +1,11 @@
 """Round-trip checks against published HYG v3 values + binary format contract."""
+import json
 import struct
+import tempfile
 import unittest
 from pathlib import Path
 
-from build_catalog import FIELDS, record_size_bytes, parse_row, Row
+from build_catalog import FIELDS, record_size_bytes, parse_row, Row, build
 
 
 class TestParse(unittest.TestCase):
@@ -54,4 +56,32 @@ class TestBinaryFormat(unittest.TestCase):
         blob = bc.pack_row(r)
         vals = struct.unpack("<7f", blob)
         self.assertEqual(len(blob), record_size_bytes())
-        self.assertAlmostEqual(vals[0], 1.5); self.assertAlmostEqual(vals[5], 6.5)
+        self.assertAlmostEqual(vals[0], 1.5)
+        self.assertAlmostEqual(vals[5], 6.5)
+
+
+class TestBuildIntegration(unittest.TestCase):
+    def test_skipped_rows_do_not_shift_indices_and_manifest_is_versioned(self):
+        # Real HYG v3 schema. Row 2 has dist=-1 (unusable) and must be
+        # filtered out WITHOUT shifting the index of later kept rows:
+        # named.json keys are positions in stars.bin, so "TestStar" —
+        # the SECOND KEPT row — must land at index 1.
+        csv_text = (
+            "id,hip,hd,hr,gl,bf,proper,ra,dec,dist,pmra,pmdec,rv,mag,absmag,ci\n"
+            "1,,,,,,,10,20,30,1,2,0,4,1,0.5\n"      # valid, unnamed
+            "2,,,,,,,10,20,-1,1,2,0,4,1,0.5\n"      # invalid: dist <= 0
+            "3,,,,,,TestStar,11,-5,50,0,0,0,2,0,0.8\n"  # valid, named
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            csv_path = root / "tiny.csv"
+            csv_path.write_text(csv_text)
+            out_dir = root / "out"
+
+            manifest = build(csv_path, out_dir, "test://source")
+
+            self.assertEqual(manifest["starCount"], 2)
+            self.assertEqual(manifest["version"], 1)
+            named = json.loads((out_dir / "named.json").read_text())
+            self.assertEqual(named, {"1": "TestStar"})
+            self.assertEqual((out_dir / "stars.bin").stat().st_size, 2 * 28)
