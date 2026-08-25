@@ -14,6 +14,17 @@ describe("formatLightTime", () => {
   it("formats days (interstellar-class delays)", () => {
     expect(formatLightTime(5 * 86400 + 3600)).toBe("5 d 1 h");
   });
+
+  it("rounds once to whole seconds before splitting units (no carry overflow)", () => {
+    expect(formatLightTime(59.5)).toBe("1 min 0 s");
+    expect(formatLightTime(59.9)).toBe("1 min 0 s");
+    expect(formatLightTime(60)).toBe("1 min 0 s");
+    expect(formatLightTime(119.9)).toBe("2 min 0 s");
+    expect(formatLightTime(7199.5)).toBe("2 h 0 min");
+    expect(formatLightTime(7200)).toBe("2 h 0 min");
+    expect(formatLightTime(172799.9)).toBe("2 d 0 h");
+    expect(formatLightTime(172800)).toBe("2 d 0 h");
+  });
 });
 
 describe("formatUtc", () => {

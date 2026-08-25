@@ -6,6 +6,8 @@
 import { dateToSimSeconds } from "../physics/constants";
 import type { SimSeconds } from "../physics/types";
 
+const DEFAULT_SPEED = 86400;
+
 export interface ClockState {
   t: SimSeconds;
   playing: boolean;
@@ -14,7 +16,7 @@ export interface ClockState {
 }
 
 class SimClockStore {
-  private state: ClockState = { t: dateToSimSeconds(new Date()), playing: false, speed: 86400 };
+  private state: ClockState = { t: dateToSimSeconds(new Date()), playing: false, speed: DEFAULT_SPEED };
   private listeners = new Set<() => void>();
 
   get = (): ClockState => this.state;
@@ -39,7 +41,7 @@ class SimClockStore {
   setPlaying(playing: boolean): void { this.state = { ...this.state, playing }; this.emit(); }
   setSpeed(speed: number): void { this.state = { ...this.state, speed }; this.emit(); }
   setTime(t: SimSeconds): void { this.state = { ...this.state, t }; this.emit(); }
-  reset(): void { this.state = { t: dateToSimSeconds(new Date()), playing: false, speed: 86400 }; this.emit(); }
+  reset(): void { this.state = { t: dateToSimSeconds(new Date()), playing: false, speed: DEFAULT_SPEED }; this.emit(); }
 }
 
 export const simClock = new SimClockStore();

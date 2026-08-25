@@ -19,6 +19,21 @@ describe("simClock", () => {
     expect(simClock.get().t).toBe(advanced);
   });
 
+  it("advances t by exactly dt·speed", () => {
+    simClock.setPlaying(true);
+    simClock.setSpeed(2);
+    const before = simClock.get().t;
+    simClock.tick(10);
+    expect(simClock.get().t).toBe(before + 20);
+  });
+
+  it("returns the same state reference when a paused tick changes nothing", () => {
+    simClock.setPlaying(false);
+    const ref = simClock.get();
+    simClock.tick(10);
+    expect(simClock.get()).toBe(ref);
+  });
+
   it("notifies subscribers on tick", () => {
     let notified = false;
     const unsub = simClock.subscribe(() => (notified = true));
