@@ -79,6 +79,7 @@ export function DomeLookControls() {
     };
     const onWheel = (e: WheelEvent): void => e.preventDefault(); // no zoom in a dome
 
+    const prevTouchAction = el.style.touchAction;
     el.style.touchAction = "none"; // let touch drags rotate instead of scroll
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
@@ -91,6 +92,7 @@ export function DomeLookControls() {
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
       el.removeEventListener("wheel", onWheel);
+      el.style.touchAction = prevTouchAction;
     };
   }, [camera, gl]);
 

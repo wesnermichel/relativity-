@@ -11,8 +11,8 @@
  *
  * REBUILD CADENCE follows OrbitPath's day-snapshot pattern: proper motion +
  * light-time shift the sky imperceptibly hour-to-hour but visibly across
- * centuries, so positions recompute once per SIMULATED day (~few ms for
- * 119k stars) instead of per frame or never.
+ * centuries, so positions recompute once per SIMULATED day (a measured
+ * ~15 ms per 119k-star rebuild) instead of per frame or never.
  */
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import * as THREE from "three";
@@ -110,6 +110,9 @@ export function SkyDome({ catalog, onHoverStar, onSelectStar }: Props) {
       onPointerMove={handleMove}
       onPointerOut={() => onHoverStar(null)}
       onClick={(e: ThreeEvent<MouseEvent>) => {
+        // R3F v9 fires onClick after drags too; delta (pointer travel in px
+        // since pointerdown) tells a look-around from a pick.
+        if (e.delta > 2) return;
         e.stopPropagation();
         const index = e.intersections[0]?.index;
         if (index !== undefined) onSelectStar(index);

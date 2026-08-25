@@ -85,22 +85,65 @@ describe("computeDomePositions", () => {
     expect(shift(0)).toBeGreaterThan(shift(1) * 3);
   });
 
-  it("matches the reference tuple math star-for-star", () => {
-    // The hot loop inlines applyProperMotion + equatorialToEclipticUnit to
-    // stay allocation-free. This test pins the copy to the original: if the
-    // two ever drift apart, the dome stops agreeing with the physics layer.
-    const cat = makeCatalog([
-      { raDeg: 269.45, decDeg: 4.69, distPc: 1.8, pmRaMasYr: -797, pmDecMasYr: 10300 },
-    ]);
-    const now = 800_000_000;
-    const pos = computeDomePositions(cat, now);
-    const deltaYears = emissionSimSeconds(now, 1.8) / SECONDS_PER_JULIAN_YEAR;
-    const [ra, dec] = applyProperMotion(269.45, 4.69, -797, 10300, deltaYears);
-    const v = equatorialToEclipticUnit(ra, dec);
-    expect(pos[0]).toBeCloseTo(v.x * DOME_RADIUS, 3);
-    expect(pos[1]).toBeCloseTo(v.y * DOME_RADIUS, 3);
-    expect(pos[2]).toBeCloseTo(v.z * DOME_RADIUS, 3);
-  });
+  // Grid pin for the inline kernel vs the physics-layer reference: one
+  // near-equator row can't catch pole-clamp or RA-wrap drift. dec ±89.5
+  // forces the Math.max(cos δ, 0.02) clamp branch; RA 0.0005 / 359.9995
+  // under both pm signs forces both `% 360` wrap branches. 0.001 pc keeps
+  // light-time short so the synthetic pm below moves stars whole degrees.
+  const GRID_DEC_DEG = [-89.5, -45, 0, 45, 89.5];
+  const GRID_RA_DEG = [0.0005, 90, 179.9995, 359.9995];
+  const PM_SIGN_COMBOS: Array<[number, number]> = [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ];
+  const NOW = 800_000_000;
+  const DIST_PC = 0.001;
+  const DELTA_YEARS = emissionSimSeconds(NOW, DIST_PC) / SECONDS_PER_JULIAN_YEAR;
+  /** mas/yr shifting a star ~3° over DELTA_YEARS (seam-test arithmetic). */
+  const GRID_PM_MAS_YR = (3 * 3.6e6) / DELTA_YEARS;
+
+  it.each(
+    GRID_DEC_DEG.flatMap((decDeg) =>
+      GRID_RA_DEG.flatMap((raDeg) =>
+        PM_SIGN_COMBOS.map(([sRa, sDec]) => ({
+          decDeg,
+          raDeg,
+          sign: `(${sRa > 0 ? "+" : "-"},${sDec > 0 ? "+" : "-"})`,
+          pmRaMasYr: sRa * GRID_PM_MAS_YR,
+          pmDecMasYr: sDec * GRID_PM_MAS_YR,
+        })),
+      ),
+    ),
+  )(
+    "matches the reference tuple math: dec=$decDeg ra=$raDeg pm=$sign",
+    ({ decDeg, raDeg, pmRaMasYr, pmDecMasYr }) => {
+      const cat = makeCatalog([
+        { raDeg, decDeg, distPc: DIST_PC, pmRaMasYr, pmDecMasYr },
+      ]);
+      const pos = computeDomePositions(cat, NOW);
+      // Feed the reference the catalog's Float32-rounded inputs — comparing
+      // against raw closure literals would measure storage rounding, not
+      // kernel drift.
+      const deltaYears =
+        emissionSimSeconds(NOW, cat.distPc[0]) / SECONDS_PER_JULIAN_YEAR;
+      const [ra, dec] = applyProperMotion(
+        cat.raDeg[0],
+        cat.decDeg[0],
+        cat.pmRaMasYr[0],
+        cat.pmDecMasYr[0],
+        deltaYears,
+      );
+      const v = equatorialToEclipticUnit(ra, dec);
+      const ref = [v.x * DOME_RADIUS, v.y * DOME_RADIUS, v.z * DOME_RADIUS];
+      // Vertex buffers store Float32 (~3e-5 rounding at r=1000), so 1e-4
+      // scene units is tight but quantization-proof.
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(pos[k] - ref[k])).toBeLessThan(1e-4);
+      }
+    },
+  );
 
   it("crosses the RA seam continuously in direction space", () => {
     // Rows converge on RA 0°/360° from both sides; their rendered points
