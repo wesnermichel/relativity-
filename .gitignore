@@ -6,6 +6,7 @@ dist/
 
 # Generated catalog artifacts (regenerate: python3 pipeline/build_catalog.py)
 pipeline/*.csv
+pipeline/__pycache__/
 client/public/catalog/stars.bin
 client/public/catalog/named.json
 client/public/catalog/manifest.json
