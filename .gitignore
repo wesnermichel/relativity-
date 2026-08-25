@@ -3,3 +3,9 @@ dist/
 *.log
 .DS_Store
 .env*
+
+# Generated catalog artifacts (regenerate: python3 pipeline/build_catalog.py)
+pipeline/*.csv
+client/public/catalog/stars.bin
+client/public/catalog/named.json
+client/public/catalog/manifest.json
