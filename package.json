@@ -1,0 +1,13 @@
+{
+  "name": "relativity-atlas",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A relativistic universe viewer — see the cosmos as each observer actually sees it",
+  "workspaces": ["client", "server"],
+  "scripts": {
+    "dev": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "test": "npm run test -w client",
+    "typecheck": "npm run typecheck -w client"
+  }
+}
