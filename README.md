@@ -14,12 +14,18 @@ render pre- or post-supernova depending on its true status.
 ## Quick start
 
 ```bash
-npm install        # installs client + server workspaces
-npm run dev        # Vite dev server → http://localhost:5173
+npm install                          # installs client + server workspaces
+python3 pipeline/build_catalog.py    # one-time: builds the 119k-star catalog (~34 MB download)
+npm run dev                          # Vite dev server → http://localhost:5173
 ```
 
+The star catalog is generated locally (gitignored) — Sky Dome mode needs it;
+Solar System mode works without. On some macOS Python installs, prefix the
+pipeline with your certifi bundle if SSL fails:
+`SSL_CERT_FILE=$(python3 -m certifi) python3 pipeline/build_catalog.py`.
+
 ```bash
-npm test           # Vitest suite (physics core)
+npm test           # Vitest suite (physics core + sky dome math)
 npm run typecheck  # tsc --noEmit
 npm run build      # production build of the client
 ```
@@ -41,19 +47,35 @@ Controls: play/pause, time speed (real → 1 week/s), date scrubbing. Watch Mars
 ghost separate from its solid sphere near conjunction (~22 min of lag) and
 merge near opposition (~3 min).
 
+## Sky Dome (Phase 2)
+
+Toggle **SKY DOME** (top center) to stand on Earth inside a sphere of 119,613
+real stars from the HYG catalog. Each point is drawn where its star *was when
+its light left* — retroactive proper motion over each star's personal
+light-time. Hover or click any star for its card: name, magnitude, distance in
+light-years, and the year the light you're seeing left. Scrub centuries and
+watch fast movers like Arcturus and Barnard's Star drift against the background.
+The Milky Way band falls straight out of the data.
+
 ## How it works
 
 - `client/src/physics/lightDelay.ts` — THE solver: iterative fixed point
   `t_emit ← now − dist(pos(t_emit), observer)/c`, 5 sweeps. Commented to teach.
 - `client/src/physics/kepler.ts` — JPL approximate Keplerian elements →
   heliocentric position (valid 1800–2050), Newton–Raphson with bisection fallback.
+- `client/src/physics/stars.ts` — equatorial→ecliptic rotation, per-star
+  light-time, retroactive proper motion, B−V color. The dome kernel
+  (`client/src/data/domePositions.ts`) re-implements this math allocation-free,
+  pinned equivalent by grid tests.
+- `pipeline/build_catalog.py` — HYG v3 CSV → packed Float32 binaries; RA hours→degrees
+  and column quirks validated against SIMBAD anchors.
 - Units contract: AU + seconds-since-J2000 internally; converted only at display.
 
 Design + implementation history: [`docs/plans/`](docs/plans/).
 
 ## Roadmap
 
-2. Sky dome on Earth from the HYG catalog (~120k stars, each delayed by its own distance/c)
+2. ✅ ~~Sky dome on Earth from the HYG catalog~~
 3. Perspective slider — swap observers, re-render the universe
 4. Dual viewport — two contradictory "now"s side by side
 5. Habitability surface morphing (stretch)
