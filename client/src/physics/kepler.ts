@@ -23,8 +23,6 @@
 import { DEG_TO_RAD, DAYS_PER_JULIAN_CENTURY, SECONDS_PER_DAY } from "./constants";
 import type { AuVec3, OrbitalElementsWithRates, SimSeconds } from "./types";
 
-const RAD_TO_DEG = 180 / Math.PI;
-
 /** Centuries elapsed since J2000 — the independent variable JPL's rates use. */
 export function simSecondsToJulianCenturies(t: SimSeconds): number {
   return t / (SECONDS_PER_DAY * DAYS_PER_JULIAN_CENTURY);
@@ -146,6 +144,3 @@ export function positionFromElements(el: OrbitalElementsWithRates, t: SimSeconds
     z: sw * si * xp + cw * si * yp,
   };
 }
-
-/** Unused-but-exported helper kept for future phase (orbit drawing in deg). */
-export const _radToDeg = RAD_TO_DEG;

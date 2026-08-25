@@ -7,7 +7,6 @@
  * frame it cannot move, which conveniently makes ITS light-delay trivially
  * |observer|/c.
  */
-import { DEG_TO_RAD } from "./constants";
 import { positionFromElements } from "./kepler";
 import type { AuVec3, CelestialBody, OrbitalElementsWithRates, SimSeconds } from "./types";
 
@@ -117,4 +116,3 @@ export const SOLAR_SYSTEM_BODIES: readonly CelestialBody[] = [
   planet("Neptune", "#6081e0", 0.06, NEPTUNE_ELEMENTS),
 ];
 
-export const DEG = DEG_TO_RAD;
