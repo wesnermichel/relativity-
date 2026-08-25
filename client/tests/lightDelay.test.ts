@@ -49,7 +49,7 @@ describe("getObservedState — motion during light travel", () => {
     expect(offset).toBeGreaterThan(0);
   });
 
-  it("receding bodies show a longer delay than their instantaneous distance implies", () => {
+  it("a receding body is seen with a SHORTER light-time than its present distance implies (it was closer when the light left)", () => {
     // Synthetic body flying away from the observer at 1e-3 c along +x.
     const speed = 1e-3 * C_AU_S; // AU/s
     const basePos: AuVec3 = { x: 1, y: 0, z: 0 };
@@ -64,5 +64,23 @@ describe("getObservedState — motion during light travel", () => {
     // It was CLOSER when the light left ⇒ light-time is SHORTER than the
     // instantaneous distance suggests. (Flip the sign of speed to reverse.)
     expect(obs.delaySeconds).toBeLessThan(naiveDelay);
+  });
+});
+
+describe("getObservedState — degenerate geometry", () => {
+  it("observer exactly on the body: zero delay, observed == true, nothing NaN", () => {
+    // Regression pin: zero light-path must not poison the fixed-point loop
+    // (division by dist/c with dist = 0) nor emit NaN anywhere downstream.
+    const now: SimSeconds = 900_000_000;
+    const here = EARTH.positionAt(now);
+    const obs = getObservedState(EARTH, here, now);
+    expect(obs.delaySeconds).toBe(0); // exact: 0 / c rounds to exactly 0
+    expect(obs.observedPosition).toEqual(obs.truePosition);
+    const numbers = [
+      obs.emissionTime, obs.delaySeconds,
+      obs.observedPosition.x, obs.observedPosition.y, obs.observedPosition.z,
+      obs.truePosition.x, obs.truePosition.y, obs.truePosition.z,
+    ];
+    for (const n of numbers) expect(Number.isFinite(n)).toBe(true);
   });
 });

@@ -31,22 +31,57 @@ export function simSecondsToJulianCenturies(t: SimSeconds): number {
 }
 
 /**
- * Solve M = E − e·sin(E) for the eccentric anomaly E (radians) by
- * Newton–Raphson. Converges in a handful of steps for planetary e (< 0.21),
- * and still behaves for comet-grade eccentricities thanks to the
- * e-dependent starting guess.
+ * Solve M = E − e·sin(E) for the eccentric anomaly E (radians).
+ *
+ * Fast path: Newton–Raphson, which converges in a handful of steps for
+ * planetary eccentricities (< ~0.5). For higher e the Newton iteration can
+ * DIVERGE (the first step overshoots into the flat part of f and the
+ * iterates oscillate away), so on non-convergence we fall back to
+ * bisection: f(E) = E − e·sinE − M is strictly monotone
+ * (f′ = 1 − e·cosE ≥ 1 − e > 0) and the root is provably bracketed on
+ * [M − e, M + e], because f(M−e) = −e(1 + sin(M−e)) ≤ 0 and
+ * f(M+e) = e(1 − sin(M+e)) ≥ 0. ~40 halvings shrink that bracket below
+ * float64 resolution, so ANY elliptic orbit 0 ≤ e < 1 gets a correct root —
+ * just slower than Newton.
  */
 export function solveKeplerEquation(M: number, e: number, tolRad = 1e-10, maxIterations = 20): number {
+  // Kepler's equation M = E − e·sinE only has the elliptic solution family
+  // for 0 ≤ e < 1. Hyperbolic orbits (e ≥ 1) need different machinery
+  // (M = e·sinh H − H) — refuse loudly rather than emit plausible nonsense.
+  if (!(0 <= e && e < 1)) {
+    throw new RangeError(
+      `solveKeplerEquation requires 0 <= e < 1, got e=${e}: Kepler's equation `
+      + `M = E − e·sinE only describes elliptic orbits; hyperbolic/parabolic `
+      + `orbits (e >= 1) need different machinery.`,
+    );
+  }
+
   // Start from M plus a first-order ellipticity nudge (classic Danby guess).
   let E = e < 0.8 ? M : Math.PI;
   for (let i = 0; i < maxIterations; i++) {
     // f(E) = E − e·sin(E) − M ; f′(E) = 1 − e·cos(E) ≥ 1 − e > 0
-    const delta = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-    E -= delta;
-    if (Math.abs(delta) < tolRad) return E;
+    const f = E - e * Math.sin(E) - M;
+    if (Math.abs(f) < tolRad) return E;
+    E -= f / (1 - e * Math.cos(E));
   }
-  // Did not converge — caller gets NaN downstream and can fail loudly.
-  return Number.NaN;
+
+  // Newton didn't converge — fall back to bisection on the provable bracket
+  // above. Slower (~40 halvings to machine precision) but unconditionally
+  // correct: monotone f means the sign change straddles exactly one root.
+  let lo = M - e;
+  let hi = M + e;
+  let fLo = lo - e * Math.sin(lo) - M; // ≤ 0 always (see docstring)
+  for (let i = 0; i < 60 && hi - lo > tolRad / 100; i++) {
+    const mid = (lo + hi) / 2;
+    const fMid = mid - e * Math.sin(mid) - M;
+    if ((fMid < 0) === (fLo < 0)) {
+      lo = mid;
+      fLo = fMid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
 }
 
 /** Wrap degrees into (−180, 180]. */
@@ -85,6 +120,11 @@ export function positionFromElements(el: OrbitalElementsWithRates, t: SimSeconds
 
   // Step 3 — Kepler's equation → eccentric anomaly.
   const E = solveKeplerEquation(M, e);
+  // Belt-and-suspenders: a non-finite anomaly must NEVER flow into the
+  // rotation matrices (and onward to lightDelay/rendering) as silent NaN.
+  if (!Number.isFinite(E)) {
+    throw new RangeError("Kepler solver failed to converge");
+  }
 
   // In-plane coordinates relative to a focus (the Sun).
   const xp = a * (Math.cos(E) - e);

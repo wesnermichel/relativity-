@@ -17,8 +17,9 @@
  * better guess for t_emit. Repeat: each round feeds the last answer back in.
  * It converges FAST because planets crawl (~10⁻⁴ c): during one light-time
  * the body shifts its own delay estimate by only ~0.01%, so every iteration
- * shrinks the error ~10,000-fold. Five iterations land us sub-metre precise —
- * wildly better than the pixel you'll draw it in.
+ * shrinks the error ~10,000-fold. Five sweeps reach the float64 noise floor
+ * (~45 m of light-path at multi-decade sim times — still absurdly below any
+ * pixel drawn).
  *
  * There is no universal "now". This function IS the atlas's thesis: the
  * present tense is a per-object property computed from geometry.
