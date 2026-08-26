@@ -163,14 +163,19 @@ export default function App() {
   /**
    * HUD trust label for the TLE catalog — see TLE_FRESH_WINDOW_MS. Parsed
    * (never string-sliced) so any ISO variant survives; unparseable dates
-   * degrade to SNAPSHOT without a date rather than inventing one.
+   * degrade to SNAPSHOT without a date rather than inventing one. Derived
+   * from polled `now`, not a mount-time capture: a session crossing the 24 h
+   * boundary must watch its LIVE chip expire — honesty is the HUD's job.
    */
   const tleFreshness = useMemo<{ source: "live" | "snapshot"; fetchedAt?: string }>(() => {
     if (!tles?.fetchedAt) return { source: "snapshot" };
     const ms = Date.parse(tles.fetchedAt);
-    const fresh = Number.isFinite(ms) && Date.now() - ms < TLE_FRESH_WINDOW_MS;
+    if (!Number.isFinite(ms)) return { source: "snapshot" };
+    // Future-dated fetchedAt is nonsense; only trust timestamps in the past.
+    const age = Date.now() - ms;
+    const fresh = age >= 0 && age < TLE_FRESH_WINDOW_MS;
     return { source: fresh ? "live" : "snapshot", fetchedAt: tles.fetchedAt };
-  }, [tles]);
+  }, [tles, now]);
 
   /**
    * Stale census at the polled instant, over the same records the layer

@@ -154,6 +154,9 @@ export function SensorPasses({ mode }: Props) {
     composerRef.current = composer;
     passRef.current = pass;
     return () => {
+      // three@0.180 EffectComposer.dispose() frees RTs + copyPass but NOT
+      // added passes — dispose our ShaderPass (material + fsQuad) explicitly.
+      pass.dispose();
       composer.dispose();
       composerRef.current = null;
       passRef.current = null;
