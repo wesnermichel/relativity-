@@ -45,8 +45,10 @@ describe("propagateEcliptic", () => {
     if (!state) throw new Error("unreachable");
     expect(state.name).toBe("ISS (ZARYA)");
     expect(state.group).toBe("stations");
-    expect(state.altitudeKm).toBeGreaterThanOrEqual(400);
-    expect(state.altitudeKm).toBeLessThanOrEqual(440);
+    // Epoch-relative band: ISS reboosts shift altitude over the years, so pin
+    // to LEO rather than today's exact number (survives future TLE refreshes).
+    expect(state.altitudeKm).toBeGreaterThanOrEqual(350);
+    expect(state.altitudeKm).toBeLessThanOrEqual(500);
     // ISS orbital speed ~7.66 km/s.
     expect(state.speedKmS).toBeGreaterThan(7.0);
     expect(state.speedKmS).toBeLessThan(7.8);

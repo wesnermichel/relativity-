@@ -13,17 +13,18 @@
  * propagator for real human objects.
  *
  * FRAME DISCLOSURE (TEME ~= J2000-equatorial): TLE vectors come out of SGP4 in
- * TEME (true equator, mean equinox). We treat them as J2000 equatorial and
- * apply the same obliquity rotation (epsilon = 23.43928 deg) that stars.ts
- * uses. The neglected frame bias is arcsecond-level — utterly invisible when a
- * satellite dot rides a dome where stars are pixels. Honesty note, then move on.
+ * TEME (true equator, mean equinox OF DATE). We treat them as J2000 equatorial
+ * and apply the same obliquity rotation (epsilon = 23.43928 deg) that stars.ts
+ * uses. Skipping precession since J2000 leaves TEME ~0.37 deg off today,
+ * growing ~50 arcsec/yr with scrub distance — a few dome pixels of rigid,
+ * systematic offset. Honesty note, then move on.
  *
  * THE INVERSION: this module runs the SAME retarded-position equation as
  * stars.ts, and the punchline is the ratio. Betelgeuse's dome image needs a
- * ~500-year lookback; the ISS overhead needs about four MILLISECONDS. Fourteen
- * orders of magnitude apart, yet both are just "solve one light-time earlier"
- * — same subtraction, same solver concept. The universe does not care whether
- * the emitter is a dying supergiant or a tin can doing 7.66 km/s.
+ * ~500-year lookback; the ISS overhead needs about TWENTY-THREE milliseconds.
+ * Twelve orders of magnitude apart, yet both are just "solve one light-time
+ * earlier" — same subtraction, same solver concept. The universe does not care
+ * whether the emitter is a dying supergiant or a tin can doing 7.66 km/s.
  *
  * UNITS CONTRACT: propagation works in ECI km / km-s internally; directions
  * leave as unit vectors in the ecliptic frame (same frame as the star
