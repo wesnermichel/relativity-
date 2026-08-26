@@ -86,8 +86,8 @@ Refresh satellites: `SSL_CERT_FILE=$(python3 -m certifi) python3 pipeline/fetch_
   (`client/src/data/domePositions.ts`) re-implements this math allocation-free,
   pinned equivalent by grid tests.
 - `client/src/physics/satellites.ts` — SGP4 propagation (satellite.js) →
-  ecliptic direction + per-contact light age. The dome kernel duplicates this
-  math allocation-free, pinned equivalent by grid tests.
+  ecliptic direction + per-contact light age, solved at 5 Hz and interpolated
+  per frame in the dome layer.
 - `pipeline/build_catalog.py` — HYG v3 CSV → packed Float32 binaries; RA hours→degrees
   and column quirks validated against SIMBAD anchors.
 - `pipeline/fetch_tles.py` — CelesTrak TLE snapshot builder (offline fallback committed).

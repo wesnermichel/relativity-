@@ -123,6 +123,8 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Don't hijack digits typed into inputs (datetime-local scrubbing).
+      if ((e.target as HTMLElement | null)?.tagName === "INPUT") return;
       const idx = SENSOR_KEY_CODES.indexOf(e.code);
       if (idx >= 0) setSensorMode(idx);
     };
