@@ -6,6 +6,7 @@ import type { AuVec3 } from "../src/physics/types";
 import {
   isTleStale,
   parseTle,
+  parseTleAll,
   propagateEcliptic,
   rotateEquatorialToEcliptic,
   tleEpochSeconds,
@@ -128,5 +129,21 @@ describe("tleEpochSeconds / isTleStale", () => {
     // Staleness is symmetric: a future-dated element set is just as dishonest.
     expect(isTleStale(ISS, e - WEEK)).toBe(false);
     expect(isTleStale(ISS, e - WEEK - 1)).toBe(true);
+  });
+});
+
+describe("parseTleAll (batch parse for the dome layer)", () => {
+  it("keeps slot i aligned with satellites[i] — no translation tables downstream", () => {
+    // The dome layer and the readout both index by catalog row; a batch parse
+    // that reordered or compacted would silently swap two satellites' dots.
+    const records = [ISS, GPS];
+    const handles = parseTleAll(records);
+    expect(handles.length).toBe(2);
+    expect(handles[0]?.name).toBe("ISS (ZARYA)");
+    expect(handles[1]?.group).toBe("gps-ops");
+  });
+
+  it("an empty snapshot maps to an empty handle list", () => {
+    expect(parseTleAll([])).toHaveLength(0);
   });
 });

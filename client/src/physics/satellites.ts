@@ -101,6 +101,32 @@ export function parseTle(rec: SatelliteRecord): SatrecHandle {
   });
 }
 
+/** Shape of client/public/catalog/tles.json, as the pipeline writes it. */
+export interface TleSnapshot {
+  fetchedAt: string;
+  sourceUrl: string;
+  satellites: SatelliteRecord[];
+}
+
+/**
+ * Batch parse for dome consumers. Slot i of the result ALWAYS corresponds to
+ * satellites[i] — no compaction, no reordering — so scene hover/click indices
+ * need no translation table anywhere downstream. A record that somehow
+ * explodes twoline2satrec collapses to a null SLOT instead of poisoning the
+ * whole batch; callers park null slots offstage (never solved, never shown).
+ */
+export function parseTleAll(
+  records: readonly SatelliteRecord[],
+): (SatrecHandle | null)[] {
+  return records.map((rec) => {
+    try {
+      return parseTle(rec);
+    } catch {
+      return null;
+    }
+  });
+}
+
 /**
  * Rotate an equatorial-frame unit vector into the ecliptic frame — pure
  * rotation about the x-axis (the vernal-equinox direction) by epsilon, inline
