@@ -22,6 +22,7 @@ import { SkyDome } from "./scene/SkyDome";
 import { SatelliteLayer } from "./scene/SatelliteLayer";
 import { DomeLookControls } from "./scene/DomeLookControls";
 import { ClockDriver } from "./scene/ClockDriver";
+import { SensorPasses, SENSOR_MODE_LABELS } from "./scene/SensorPasses";
 import { ControlPanel } from "./ui/ControlPanel";
 import { DelayPanel } from "./ui/DelayPanel";
 import { InfoCard } from "./ui/InfoCard";
@@ -56,6 +57,9 @@ const READOUT_POLL_MS = 250;
  * and lets you judge the age yourself.
  */
 const TLE_FRESH_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** e.code of keys 1–4 → sensor modes 0..3 (see SensorPasses). */
+const SENSOR_KEY_CODES = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
 /**
  * Polled sim-time snapshot for emission-year readouts (NOT a subscription —
@@ -112,7 +116,19 @@ export default function App() {
   const [hoveredSat, setHoveredSat] = useState<number | null>(null);
   const [selectedSat, setSelectedSat] = useState<number | null>(null);
   const [satEnabled, setSatEnabled] = useState(true);
+  // Cosmetic sensor look (0 NORMAL). Keybinds 1–4 work in BOTH modes — the
+  // pass rides over the solar system too. Physics untouched underneath.
+  const [sensorMode, setSensorMode] = useState(0);
   const now = useSimSecondsWhileDome(mode === "dome");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const idx = SENSOR_KEY_CODES.indexOf(e.code);
+      if (idx >= 0) setSensorMode(idx);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const handleMode = (next: ViewMode) => {
     setMode(next);
@@ -194,6 +210,8 @@ export default function App() {
               <pointLight position={[0, 0, 0]} intensity={4000} decay={2} />
               {/* ONE rAF driver for the whole app — mounted through EVERY mode. */}
               <ClockDriver />
+              {/* Cosmetic sensor looks — owns rendering at priority 1, BOTH modes. */}
+              <SensorPasses mode={sensorMode} />
               {mode === "solar" ? (
                 <>
                   {/* Anchors the gaze on Earth once, then hands the camera to the user. */}
@@ -227,6 +245,7 @@ export default function App() {
             {mode === "dome" && (
               <HudBar
                 t={now}
+                sensorLabel={SENSOR_MODE_LABELS[sensorMode]}
                 tleSource={tleFreshness.source}
                 tleFetchedAt={tleFreshness.fetchedAt}
                 staleCount={staleTleCount}

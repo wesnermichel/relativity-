@@ -19,6 +19,8 @@ import { simSecondsToDate } from "../physics/constants";
 export interface HudBarProps {
   /** Sim seconds since J2000.0 — the same polled instant all readouts use. */
   t: number;
+  /** Current cosmetic sensor look, e.g. "NORMAL" / "NVG" / "FLIR" / "CRT". */
+  sensorLabel: string;
   /** LIVE = captured within the last day; SNAPSHOT = an older committed file. */
   tleSource: "live" | "snapshot";
   /** ISO-8601 capture time from tles.json ("fetchedAt"), when known. */
@@ -97,12 +99,14 @@ const chipWarn: CSSProperties = {
   borderColor: "rgba(255, 179, 71, 0.5)",
 };
 
-export function HudBar({ t, tleSource, tleFetchedAt, staleCount }: HudBarProps) {
+export function HudBar({ t, sensorLabel, tleSource, tleFetchedAt, staleCount }: HudBarProps) {
   return (
     <div style={bar} role="status" aria-label="Orbital Watch intel bar">
       <span style={title}>ORBITAL WATCH // RELATIVISTIC INTEL</span>
       <span style={stamp}>{formatUtc(simSecondsToDate(t))}</span>
       <span style={cluster}>
+        {/* Cosmetic sensor look — keys 1-4. A toy, labeled as one. */}
+        <span style={chip}>{`SENSOR: ${sensorLabel}`}</span>
         {/* Trust label: LIVE earns its name for one day past capture, then
             the honest date takes over — data never silently claims youth. */}
         <span style={tleSource === "live" ? chipLive : chip}>
