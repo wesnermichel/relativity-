@@ -102,7 +102,21 @@ export function BodyMarker({ body, statesRef }: Props) {
       {/* Solid = the picture arriving at your eyes now. */}
       <mesh ref={solidRef}>
         <sphereGeometry args={[body.displayRadiusAu, 32, 32]} />
-        <meshStandardMaterial color={body.color} />
+        {body.name === "Sun" ? (
+          // The Sun emits. A standard material lit by a light at its own
+          // center illuminates nothing (outward faces point away) — the
+          // brightest object in the system rendered as a dim pebble until
+          // we made it self-luminous, as it deserves.
+          <meshBasicMaterial color={body.color} />
+        ) : (
+          // Planets: sunlit, plus a small self-glow so the outer system
+          // (Neptune receives ~0.3% of Earth's sunlight) never vanishes.
+          <meshStandardMaterial
+            color={body.color}
+            emissive={body.color}
+            emissiveIntensity={0.22}
+          />
+        )}
         {/* Html (not troika Text) keeps the app fully offline — no CDN fonts. */}
         <Html
           position={[0, body.displayRadiusAu + 0.06, 0]}

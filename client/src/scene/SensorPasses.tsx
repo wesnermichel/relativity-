@@ -27,6 +27,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector2 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
@@ -58,8 +59,12 @@ const SensorShader = {
     uniform vec2 uResolution;
     varying vec2 vUv;
 
-    // Rec.709 luminance — the "brightness" every look below re-grades.
-    float luminance(vec3 c) {
+    // Rec.709 relative luminance — the "brightness" every look below re-grades.
+    // NAMED relLuma, NOT luminance: three.js injects its own luminance(const in vec3)
+    // into every ShaderMaterial's prefix, and a same-name-different-qualifiers
+    // redeclaration is a hard GLSL compile error (the black-canvas bug of
+    // 2026-08-26 — the whole pass silently rendered nothing).
+    float relLuma(vec3 c) {
       return dot(c, vec3(0.2126, 0.7152, 0.0722));
     }
 
@@ -74,7 +79,7 @@ const SensorShader = {
     // lift the shadows (tubes amplify hard), roll animated grain over it,
     // and vignette like an intensifier that never quite edges evenly.
     vec3 nvg(vec3 src) {
-      float lum = clamp(luminance(src) * 1.35, 0.0, 1.0);
+      float lum = clamp(relLuma(src) * 1.35, 0.0, 1.0);
       float boosted = pow(lum, 0.85);
       vec3 col = vec3(boosted * 0.18, boosted, boosted * 0.22);
       float g = hash12(vUv * uResolution + fract(uTime * 61.7) * 913.0);
@@ -89,7 +94,7 @@ const SensorShader = {
     // so mids separate like a hot pavement at 3am, then mapped along the
     // classic black -> purple -> orange -> white ironbow gradient.
     vec3 flir(vec3 src) {
-      float lum = clamp(luminance(src), 0.0, 1.0);
+      float lum = clamp(relLuma(src), 0.0, 1.0);
       lum = lum * lum * (3.0 - 2.0 * lum);
       if (lum < 0.45)      return mix(vec3(0.00, 0.00, 0.00), vec3(0.30, 0.02, 0.46), lum / 0.45);
       else if (lum < 0.75) return mix(vec3(0.30, 0.02, 0.46), vec3(1.00, 0.42, 0.05), (lum - 0.45) / 0.30);
@@ -150,6 +155,10 @@ export function SensorPasses({ mode }: Props) {
     const pass = new ShaderPass(SensorShader);
     pass.uniforms.uMode.value = modeRef.current; // survive mid-session remounts
     composer.addPass(pass);
+    // OutputPass applies tone mapping + linear→sRGB. Without it the final
+    // blit writes linear light straight to the canvas — the whole universe
+    // renders ~4× darker than authored (second half of the black-canvas bug).
+    composer.addPass(new OutputPass());
     composer.setSize(size.width, size.height);
     composerRef.current = composer;
     passRef.current = pass;

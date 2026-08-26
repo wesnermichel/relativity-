@@ -213,8 +213,12 @@ export default function App() {
             <Canvas camera={{ position: [0, 10, 18], fov: 45 }} gl={{ antialias: true }}>
               <color attach="background" args={["#020208"]} />
               <ambientLight intensity={0.25} />
-              {/* The Sun IS the light source: intensity tuned for AU-scale scene units. */}
-              <pointLight position={[0, 0, 0]} intensity={4000} decay={2} />
+              {/* The Sun IS the light source. Physical falloff (decay 2) in AU
+                  units: intensity ≈ 2.5 gives Earth ~2.5 (slightly hot, reads
+                  well), Mercury a blown-white 16 (true — it IS blasted), and
+                  Neptune a honest near-black 0.003 (planets carry a little
+                  self-glow below so the outer system never vanishes). */}
+              <pointLight position={[0, 0, 0]} intensity={2.5} decay={2} />
               {/* ONE rAF driver for the whole app — mounted through EVERY mode. */}
               <ClockDriver />
               {/* Cosmetic sensor looks — owns rendering at priority 1, BOTH modes. */}
