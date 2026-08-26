@@ -4,6 +4,9 @@
  * read as one system. Pure presentational: enabled state lives in App
  * because toggling also clears hover/pin indices (a dot that vanishes
  * must not leave its readout card behind).
+ *
+ * Sits BELOW the intel bar (which claims the full top strip in dome mode):
+ * both are dome-only, so this offset is unconditional.
  */
 import type { CSSProperties } from "react";
 
@@ -14,7 +17,7 @@ interface Props {
 
 const chip: CSSProperties = {
   position: "fixed",
-  top: "16px",
+  top: "56px",
   right: "16px",
   font: "ui-monospace, Menlo, monospace",
   fontFamily: "ui-monospace, Menlo, monospace",

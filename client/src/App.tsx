@@ -30,6 +30,7 @@ import { CatalogGate } from "./ui/CatalogGate";
 import { StarReadout } from "./ui/StarReadout";
 import { SatReadout } from "./ui/SatReadout";
 import { SatelliteToggle } from "./ui/SatelliteToggle";
+import { HudBar } from "./ui/HudBar";
 import { describeStar } from "./data/starReadoutInfo";
 import { describeSatellite } from "./data/satReadoutInfo";
 import {
@@ -46,6 +47,15 @@ export const OBSERVER_BODY = EARTH;
 
 /** Matches DelayPanel's readout cadence; only runs while dome UI is up. */
 const READOUT_POLL_MS = 250;
+
+/**
+ * How long a TLE capture may claim "LIVE" on the HUD. Everything served
+ * comes from the committed snapshot file, so this is a TRUST label, not a
+ * transport label: inside the window someone ran the pipeline today and the
+ * elements are as good as live; past it the chip prints the capture date
+ * and lets you judge the age yourself.
+ */
+const TLE_FRESH_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Polled sim-time snapshot for emission-year readouts (NOT a subscription —
@@ -134,6 +144,31 @@ export default function App() {
     return { ...describeSatellite(state), stale: isTleStale(tles.satellites[satIndex], now) };
   }, [tles, satHandles, satIndex, now]);
 
+  /**
+   * HUD trust label for the TLE catalog — see TLE_FRESH_WINDOW_MS. Parsed
+   * (never string-sliced) so any ISO variant survives; unparseable dates
+   * degrade to SNAPSHOT without a date rather than inventing one.
+   */
+  const tleFreshness = useMemo<{ source: "live" | "snapshot"; fetchedAt?: string }>(() => {
+    if (!tles?.fetchedAt) return { source: "snapshot" };
+    const ms = Date.parse(tles.fetchedAt);
+    const fresh = Number.isFinite(ms) && Date.now() - ms < TLE_FRESH_WINDOW_MS;
+    return { source: fresh ? "live" : "snapshot", fetchedAt: tles.fetchedAt };
+  }, [tles]);
+
+  /**
+   * Stale census at the polled instant, over the same records the layer
+   * draws (isTleStale = epoch > 7 days from sim time either direction).
+   * Derived in render from `now`, so it rides the 250 ms poll and costs
+   * nothing while paused; ~200 cheap column reads at 4 Hz is noise.
+   */
+  const staleTleCount = useMemo(() => {
+    if (!tles) return 0;
+    let n = 0;
+    for (const rec of tles.satellites) if (isTleStale(rec, now)) n++;
+    return n;
+  }, [tles, now]);
+
   // Pin wins: click pins the card, hover merely previews until then.
   // (Computed inside the gate callback below — catalog is only in scope there.)
   const readoutIndex = selectedStar ?? hoveredStar;
@@ -189,6 +224,14 @@ export default function App() {
             <ControlPanel />
             <DelayPanel observer={OBSERVER_BODY} visible={mode === "solar"} />
             <ModeToggle mode={mode} onMode={handleMode} />
+            {mode === "dome" && (
+              <HudBar
+                t={now}
+                tleSource={tleFreshness.source}
+                tleFetchedAt={tleFreshness.fetchedAt}
+                staleCount={staleTleCount}
+              />
+            )}
             {mode === "dome" && (
               <>
                 {/* One contact at a time: a live satellite outranks the
