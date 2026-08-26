@@ -57,6 +57,24 @@ light-years, and the year the light you're seeing left. Scrub centuries and
 watch fast movers like Arcturus and Barnard's Star drift against the background.
 The Milky Way band falls straight out of the data.
 
+## Orbital Watch (Phase 2.5 — a God's Eye View remix)
+
+Aesthetic remixed from [bilawalsidhu/gods-eye-view](https://github.com/bilawalsidhu/gods-eye-view)
+(MIT) with our spin held constant: **relativity, not surveillance.**
+
+- **207 live satellites** (ISS, Hubble, GPS constellation, bright visual sats)
+  propagated by real SGP4 from CelesTrak TLEs cross the dome as amber contacts.
+  Rewind the clock and they retrace history.
+- Every contact card confesses its **DATA AGE** — the ISS image you see is ~23 ms
+  old; a GPS satellite's ~90 ms. Same equation that ages Betelgeuse by 500 years.
+- The HUD labels how old everything is: `TLE LIVE / SNAPSHOT`, `⚠ N STALE`.
+  Even the ephemeris data confesses.
+- **Sensor looks** over either view: `1` Normal · `2` NVG · `3` FLIR · `4` CRT.
+  Purely cosmetic — the physics underneath stays exact.
+
+Refresh satellites: `SSL_CERT_FILE=$(python3 -m certifi) python3 pipeline/fetch_tles.py`
+(a dated snapshot ships committed, so this is optional).
+
 ## How it works
 
 - `client/src/physics/lightDelay.ts` — THE solver: iterative fixed point
@@ -67,8 +85,12 @@ The Milky Way band falls straight out of the data.
   light-time, retroactive proper motion, B−V color. The dome kernel
   (`client/src/data/domePositions.ts`) re-implements this math allocation-free,
   pinned equivalent by grid tests.
+- `client/src/physics/satellites.ts` — SGP4 propagation (satellite.js) →
+  ecliptic direction + per-contact light age. The dome kernel duplicates this
+  math allocation-free, pinned equivalent by grid tests.
 - `pipeline/build_catalog.py` — HYG v3 CSV → packed Float32 binaries; RA hours→degrees
   and column quirks validated against SIMBAD anchors.
+- `pipeline/fetch_tles.py` — CelesTrak TLE snapshot builder (offline fallback committed).
 - Units contract: AU + seconds-since-J2000 internally; converted only at display.
 
 Design + implementation history: [`docs/plans/`](docs/plans/).
