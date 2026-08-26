@@ -24,6 +24,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -87,10 +88,15 @@ def parse_group(text: str, group: str) -> tuple[list[dict], int]:
             break
         l1 = lines[i + 1].strip()
         if l1.startswith("1 "):
+            name = lines[i].strip()
+            if not name:  # blank line where a name belongs — malformed block
+                skipped += 1
+                i += 3
+                continue
             l2 = lines[i + 2].strip()
             if _record_ok(l1, l2):
                 sats.append({
-                    "name": lines[i].strip(),
+                    "name": name,
                     "line1": l1,
                     "line2": l2,
                     "group": group,
@@ -179,12 +185,21 @@ def download(url: str, dest: Path, timeout: int = DOWNLOAD_TIMEOUT_S) -> None:
 
 
 def cached_text(group: str, redownload: bool = False) -> str:
-    """Group TLE text from the temp cache; --redownload forces fresh fetch."""
+    """Group TLE text from the temp cache; --redownload forces fresh fetch.
+
+    The cache has NO TTL: a months-old cache file silently yields stale epochs.
+    Warn when the cache is older than the 7-day TLE staleness horizon used
+    downstream (isTleStale) — pass --redownload for fresh elements.
+    """
     cache = CACHE_DIR / f"{group}.txt"
     if redownload and cache.exists():
         cache.unlink()
     if not cache.exists():
         download(group_url(group), cache)
+    age_s = time.time() - cache.stat().st_mtime
+    if age_s > 7 * 86400:
+        print(f"WARNING: cached {group} TLEs are {age_s / 86400:.0f} days old — "
+              f"pass --redownload for fresh epochs", file=sys.stderr)
     return cache.read_text(encoding="utf-8")
 
 
