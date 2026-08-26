@@ -110,12 +110,14 @@ export function SatelliteLayer({ catalog, visible, onHoverSat, onSelectSat }: Pr
         const j = 3 * i;
         const state = handles[i] && propagateEcliptic(handles[i]!, t);
         if (!state) {
-          // Decayed/garbled elements park at exact nadir — outside the
-          // ±85° pitch clamp, unseen and unpickable, never drawn lying.
+          // Decayed/garbled elements park at exact nadir. NOTE: nadir CAN
+          // enter the frustum (FOV extends past the pitch clamp) — so dead
+          // verts also render black (additive = invisible) and pick handlers
+          // filter null handles. Belt, suspenders, and honesty.
           bufs.last[j] = 0;
           bufs.last[j + 1] = 0;
           bufs.last[j + 2] = -DOME_RADIUS;
-          colAttr.setXYZ(i, ...COLOR_STALE);
+          colAttr.setXYZ(i, 0, 0, 0);
           dead++;
           continue;
         }
@@ -150,7 +152,10 @@ export function SatelliteLayer({ catalog, visible, onHoverSat, onSelectSat }: Pr
   const lastHoverMs = useRef(-Infinity);
   const handleMove = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
-    const index = e.intersections[0]?.index ?? null;
+    const raw = e.intersections[0]?.index ?? null;
+    // Dead slots park at nadir and can enter the frustum — never let them
+    // read as contacts.
+    const index = raw !== null && handles[raw] ? raw : null;
     // Null transitions bypass the throttle — clearing must never wait for
     // a window more pointer movement may never open (SkyDome's pattern).
     if (index !== null && performance.now() - lastHoverMs.current < HOVER_THROTTLE_MS) {
@@ -171,7 +176,8 @@ export function SatelliteLayer({ catalog, visible, onHoverSat, onSelectSat }: Pr
         // look-around drags too; delta is pointer travel in px since down.
         if (e.delta > 2) return;
         e.stopPropagation();
-        onSelectSat(e.intersections[0]?.index ?? null);
+        const raw = e.intersections[0]?.index ?? null;
+        onSelectSat(raw !== null && handles[raw] ? raw : null);
       }}
     >
       {/* Additive + no depthWrite: tiny fast dots stack into glow without
